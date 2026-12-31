@@ -5,7 +5,7 @@ An open-world prehistoric Amazon survival game built with **Godot Engine 4.8** (
 ## Play & Download
 
 - **Play Instantly in Browser (iPhone / Safari / Android / Desktop):** [btwharsh24.github.io/primal-dawn](https://btwharsh24.github.io/primal-dawn/)
-- **Download 3D Android APK (`PrimalDawn.apk`, 62 MB):** [Latest GitHub Release (`v2.0`)](https://github.com/btwharsh24/primal-dawn/releases/latest)
+- **Download 3D Android APK (`PrimalDawn.apk`, 62 MB):** [Latest GitHub Release (`v2.0`)](https://raw.githubusercontent.com/btwharsh24/primal-dawn/apk-v2.0/PrimalDawn.apk)
 
 ## 3D Android Build (`PrimalDawn.apk`) Highlights
 
@@ -31,7 +31,7 @@ An open-world prehistoric Amazon survival game built with **Godot Engine 4.8** (
 
 ## Install `PrimalDawn.apk` on Android
 
-1. Download `PrimalDawn.apk` from the [Releases page](https://github.com/btwharsh24/primal-dawn/releases/latest).
+1. Download `PrimalDawn.apk` from the [Releases page](https://raw.githubusercontent.com/btwharsh24/primal-dawn/apk-v2.0/PrimalDawn.apk).
 2. Open the downloaded file on your Android phone (64-bit `arm64-v8a`).
 3. Allow **"Install from unknown sources"** when prompted and tap **Install**.
 
