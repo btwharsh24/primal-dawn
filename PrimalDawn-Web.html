@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#0b1610" />
+<title>Primal Dawn — Ancient Amazon Survival</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #0b1610;
+    color: #f4efe2;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    gap: 8px;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .brand {
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #fbbf24;
+    white-space: nowrap;
+  }
+  .pill {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(24, 42, 31, 0.9);
+    border: 1px solid rgba(167, 243, 208, 0.22);
+    color: #d1fae5;
+    max-width: 55vw;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .topbtn, .apklink {
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: rgba(24, 42, 31, 0.95);
+    border: 1px solid rgba(251, 191, 36, 0.3);
+    color: #fef3c7;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .apklink {
+    background: rgba(180, 83, 9, 0.35);
+    border-color: rgba(251, 191, 36, 0.55);
+    color: #fde68a;
+  }
+  .topbtn:hover, .apklink:hover { filter: brightness(1.15); }
+  .stage {
+    position: relative;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 300px;
+    overflow: hidden;
+    border-radius: 14px;
+    border: 1px solid rgba(167, 243, 208, 0.2);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    background: #102418;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+  }
+  .hidden { display: none !important; }
+  .controls-overlay {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+  }
+  .quick-btns {
+    pointer-events: auto;
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .qbtn {
+    border-radius: 999px;
+    font-weight: 800;
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4);
+    transition: transform 0.08s ease;
+  }
+  .qbtn:active { transform: scale(0.9); }
+  .btn-torch { width: 46px; height: 46px; font-size: 10px; background: rgba(217, 119, 6, 0.85); border: 1px solid rgba(252, 211, 77, 0.85); }
+  .btn-use { width: 48px; height: 48px; font-size: 10px; background: rgba(5, 150, 105, 0.92); border: 1px solid rgba(167, 243, 208, 0.95); }
+  .btn-roll { width: 46px; height: 46px; font-size: 10px; background: rgba(194, 65, 12, 0.88); border: 1px solid rgba(253, 230, 138, 0.85); }
+  .btn-spear { width: 58px; height: 58px; font-size: 11px; background: rgba(185, 28, 28, 0.92); border: 2px solid #fcd34d; color: #fffbeb; }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 20px;
+    background: radial-gradient(circle at center, rgba(16, 34, 24, 0.55), rgba(6, 12, 9, 0.78));
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+  }
+  .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.16em; color: #fcd34d; margin-bottom: 6px; }
+  .hero-title { font-size: clamp(34px, 7vw, 60px); font-weight: 900; letter-spacing: -0.02em; color: #fffbeb; text-shadow: 0 6px 24px rgba(0, 0, 0, 0.7); line-height: 1; }
+  .hero-sub { font-size: 13px; color: rgba(209, 250, 229, 0.92); margin-top: 10px; max-width: 460px; line-height: 1.45; }
+  .hero-keys { font-size: 12px; color: rgba(253, 230, 138, 0.9); margin-top: 6px; }
+  .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
+  .cta-play {
+    padding: 12px 32px;
+    border: none;
+    border-radius: 999px;
+    background: #fbbf24;
+    color: #0c0a09;
+    font-weight: 900;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+    transition: transform 0.1s ease, background 0.15s ease;
+  }
+  .cta-play:hover { background: #fcd34d; }
+  .cta-play:active { transform: scale(0.95); }
+  .cta-apk {
+    padding: 12px 20px;
+    border-radius: 999px;
+    background: rgba(15, 23, 20, 0.85);
+    border: 1px solid rgba(251, 191, 36, 0.65);
+    color: #fde68a;
+    font-weight: 800;
+    font-size: 13px;
+    text-decoration: none;
+  }
+  .victory-title { font-size: 28px; font-weight: 900; color: #fcd34d; }
+  .victory-sub { font-size: 14px; color: #f5f5f4; margin-top: 6px; }
+  @media (max-width: 600px) {
+    .pill { max-width: 100%; font-size: 11px; }
+    .apklink { display: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand-row">
+        <span class="brand">PRIMAL DAWN</span>
+        <span id="missionBadge" class="pill">M1/5: Drink at Amazon River</span>
+      </div>
+      <div class="actions">
+        <button id="btnTime" class="topbtn">DAY</button>
+        <button id="btnSfx" class="topbtn">SFX</button>
+        <button id="btnRestart" class="topbtn">Reset</button>
+        <a class="apklink" href="https://github.com/btwharsh24/primal-dawn/releases/latest" target="_blank" rel="noopener">Android APK</a>
+      </div>
+    </div>
+
+    <div class="stage">
+      <canvas id="game" width="900" height="560"></canvas>
+
+      <div id="controlsOverlay" class="controls-overlay hidden">
+        <div class="quick-btns">
+          <button id="btnTorch" class="qbtn btn-torch">TORCH</button>
+          <button id="btnUse" class="qbtn btn-use hidden">USE</button>
+          <button id="btnRoll" class="qbtn btn-roll">ROLL</button>
+          <button id="btnSpear" class="qbtn btn-spear">SPEAR</button>
+        </div>
+      </div>
+
+      <div id="titleOverlay" class="overlay">
+        <div class="eyebrow">ANCIENT AMAZON SURVIVAL • 14 SPECIES • 5 MISSIONS</div>
+        <div class="hero-title">PRIMAL DAWN</div>
+        <div class="hero-sub">
+          Hunt dinosaurs, drink from the Amazon River, shelter inside prehistoric caves &amp; discover the Ancient Temple Ruins.
+        </div>
+        <div class="hero-keys">
+          Desktop: <b>WASD / Arrows</b> move • <b>Click / Space</b> spear • <b>Shift</b> roll • <b>E</b> use • <b>T</b> torch
+        </div>
+        <div class="cta-row">
+          <button id="btnPlay" class="cta-play">START HUNT</button>
+          <a class="cta-apk" href="https://github.com/btwharsh24/primal-dawn/releases/latest" target="_blank" rel="noopener">Download 3D APK</a>
+        </div>
+      </div>
+
+      <div id="victoryOverlay" class="overlay hidden">
+        <div class="victory-title">✦ APEX HUNTER ✦</div>
+        <div class="victory-sub">All 5 Missions Complete! You conquered the ancient Amazon jungle.</div>
+        <div class="cta-row">
+          <button id="btnContinue" class="cta-play">KEEP EXPLORING</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // === Smooth Motion Bible utilities (from motion_skill.zip) ===
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const damp = (a, b, spd, dt) => lerp(a, b, 1 - Math.exp(-spd * dt));
+  const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp(t, 0, 1)));
+  const easeOutQuint = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 5);
+  const easeInOutQuart = (t) => { const x = clamp(t,0,1); return x < 0.5 ? 8*x**4 : 1 - ((-2*x+2)**4)/2; };
+  function fivePhaseArc(u) {
+    const x = clamp(u, 0, 1);
+    if (x < 0.22) return -0.38 * easeInOutQuart(x / 0.22);
+    if (x < 0.52) return lerp(-0.38, 1.08, easeOutExpo((x - 0.22) / 0.30));
+    if (x < 0.78) return lerp(1.08, 0.0, easeOutQuint((x - 0.52) / 0.26));
+    return 0;
+  }
+  function mulberry32(a) {
+    return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+
+  // === Canvas Setup ===
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const lightCanvas = document.createElement('canvas');
+  const lctx = lightCanvas.getContext('2d');
+  let W = 900, H = 560;
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(320, Math.round(rect.width));
+    H = Math.max(300, Math.round(rect.height));
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    lightCanvas.width = W;
+    lightCanvas.height = H;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // === World Dimensions & Seeded Terrain ===
+  const WORLD = 2800; // Expansive scrollable Amazon basin!
+  const HALF = WORLD / 2;
+  const rng = mulberry32(202612);
+
+  function riverX(y) {
+    return Math.sin(y * 0.0024 + 0.3) * 230 + Math.cos(y * 0.0052) * 85 + 210;
+  }
+  function isInRiver(x, y) { return Math.abs(x - riverX(y)) < 68; }
+
+  const CAMP = { x: -120, y: 120, name: 'Suncrest Camp' };
+  const TEMPLE = { x: 640, y: -120, name: 'Ancient Temple Ruins' };
+  const VILLAGE = { x: -560, y: 420, name: 'Tribal Village' };
+  const CAVES = [
+    { x: -490, y: -330, r: 92, name: 'Ancient Moss Cave' },
+    { x: 540, y: -560, r: 88, name: 'Echo Gorge Cave' },
+  ];
+
+  // Deterministic trees, palms, ferns, rocks, flowers, lilypads, berry bushes
+  const trees = [], rocks = [], plants = [], berries = [], lilies = [], fireflies = [];
+  for (let i = 0; i < 340; i++) {
+    const x = (rng() - 0.5) * (WORLD - 160);
+    const y = (rng() - 0.5) * (WORLD - 160);
+    if (isInRiver(x, y)) {
+      if (lilies.length < 55) lilies.push({ x, y, r: 7 + rng() * 6, rot: rng() * Math.PI * 2 });
+      continue;
+    }
+    if (Math.hypot(x - CAMP.x, y - CAMP.y) < 120) continue;
+    if (Math.hypot(x - TEMPLE.x, y - TEMPLE.y) < 130) continue;
+    if (Math.hypot(x - VILLAGE.x, y - VILLAGE.y) < 150) continue;
+    if (CAVES.some(c => Math.hypot(x - c.x, y - c.y) < c.r + 45)) continue;
+    if (Math.abs(x) < 130 && y > -210 && y < 210) continue; // open starting vista!
+    const nearRiv = Math.abs(x - riverX(y)) < 185;
+    trees.push({
+      x, y, r: 22 + rng() * 24,
+      palm: nearRiv && rng() < 0.65,
+      hue: rng(),
+      phase: rng() * Math.PI * 2
+    });
+  }
+  for (let i = 0; i < 120; i++) {
+    const x = (rng() - 0.5) * (WORLD - 200);
+    const y = (rng() - 0.5) * (WORLD - 200);
+    if (isInRiver(x, y)) continue;
+    if (CAVES.some(c => Math.hypot(x - c.x, y - c.y) < c.r)) continue;
+    rocks.push({ x, y, r: 11 + rng() * 18, rot: rng() * Math.PI * 2 });
+  }
+  for (let i = 0; i < 240; i++) {
+    const x = (rng() - 0.5) * (WORLD - 160);
+    const y = (rng() - 0.5) * (WORLD - 160);
+    if (isInRiver(x, y)) continue;
+    plants.push({ x, y, r: 6 + rng() * 9, flower: rng() < 0.22 ? ['#fbbf24','#fb7185','#60a5fa','#fff7ed'][Math.floor(rng()*4)] : null });
+  }
+  for (let i = 0; i < 18; i++) {
+    const x = (rng() - 0.5) * 1400;
+    const y = (rng() - 0.5) * 1200;
+    if (isInRiver(x, y)) continue;
+    if (i === 0) berries.push({ x: -10, y: 20, ready: true, cd: 0 });
+    else if (i === 1) berries.push({ x: 85, y: -90, ready: true, cd: 0 });
+    else berries.push({ x, y, ready: true, cd: 0 });
+  }
+  for (let i = 0; i < 55; i++) {
+    fireflies.push({ x: (rng()-0.5)*1500, y: (rng()-0.5)*1500, ph: rng()*Math.PI*2, sp: 0.6 + rng()*0.8 });
+  }
+
+  // === Animated Creatures (14 Species — zero boxes!) ===
+  const SPECIES = {
+    trex:    { name: 'T-Rex',        col: '#5a3a2a', acc: '#8b4f32', r: 34, hp: 180, spd: 122, pred: true, boss: true, dmg: 22, meat: 95 },
+    raptor:  { name: 'Velociraptor', col: '#4a5a2c', acc: '#84a347', r: 17, hp: 60,  spd: 145, pred: true, dmg: 12, meat: 40 },
+    wolf:    { name: 'Dire Wolf',    col: '#585c62', acc: '#94a3b8', r: 14, hp: 48,  spd: 135, pred: true, dmg: 10, meat: 32 },
+    apato:   { name: 'Apatosaurus',  col: '#546e63', acc: '#789c8b', r: 38, hp: 160, spd: 46,  pred: false, meat: 75 },
+    trice:   { name: 'Triceratops',  col: '#595f56', acc: '#b5a88b', r: 26, hp: 110, spd: 68,  pred: false, meat: 58 },
+    stego:   { name: 'Stegosaurus',  col: '#4f6448', acc: '#c97b2c', r: 25, hp: 100, spd: 58,  pred: false, meat: 52 },
+    para:    { name: 'Parasaurolophus', col: '#5c7868', acc: '#d4a357', r: 21, hp: 75, spd: 86, pred: false, meat: 44 },
+    bull:    { name: 'Aurochs Bull', col: '#4e3524', acc: '#e2d5bd', r: 19, hp: 85,  spd: 78,  pred: false, meat: 50 },
+    horse:   { name: 'Steppe Horse', col: '#8a5a32', acc: '#3c2414', r: 17, hp: 60,  spd: 125, pred: false, meat: 42 },
+    stag:    { name: 'Ancient Stag', col: '#8c6239', acc: '#d8c29d', r: 16, hp: 46,  spd: 112, pred: false, meat: 38 },
+    deer:    { name: 'Jungle Deer',  col: '#a47548', acc: '#f1e4c9', r: 13, hp: 34,  spd: 118, pred: false, meat: 28 },
+    fox:     { name: 'Amazon Fox',   col: '#d16928', acc: '#f8ede0', r: 11, hp: 28,  spd: 130, pred: false, meat: 22 },
+    alpaca:  { name: 'Andean Alpaca',col: '#d6cbb8', acc: '#8b7760', r: 13, hp: 40,  spd: 92,  pred: false, meat: 30 },
+    cow:     { name: 'Wild Bison',   col: '#6b442c', acc: '#d4c3b2', r: 18, hp: 75,  spd: 70,  pred: false, meat: 48 },
+  };
+  const creatures = [];
+  function spawnCreature(type, x, y) {
+    const s = SPECIES[type];
+    creatures.push({
+      type, ...s, x, y, hx: x, hy: y, tx: x, ty: y,
+      ang: rng() * Math.PI * 2, hpCur: s.hp, state: 'wander',
+      timer: 1 + rng() * 3, ph: rng() * Math.PI * 2, atkCd: 0, hitFlash: 0, loot: false
+    });
+  }
+  spawnCreature('apato', -35, -135);
+  spawnCreature('para', 110, -105);
+  spawnCreature('trice', -170, -120);
+  spawnCreature('deer', -55, -20);
+  spawnCreature('deer', 70, 20);
+  spawnCreature('fox', 115, 110);
+  spawnCreature('stego', 420, 40);
+  spawnCreature('horse', 360, 220);
+  spawnCreature('horse', 410, 255);
+  spawnCreature('bull', -390, 280);
+  spawnCreature('cow', -430, 320);
+  spawnCreature('alpaca', -520, 470);
+  spawnCreature('alpaca', -600, 455);
+  spawnCreature('stag', -240, 120);
+  spawnCreature('raptor', -250, -340);
+  spawnCreature('raptor', 420, -340);
+  spawnCreature('raptor', 570, -150);
+  spawnCreature('wolf', -380, -100);
+  spawnCreature('wolf', 460, -240);
+  spawnCreature('trex', 120, -680);
+
+  // === Game State ===
+  let playing = false, timeMode = 0, sfxOn = true; // 0=DAY,1=SUNSET,2=NIGHT
+  let tAcc = 0, camX = 0, camY = -40, shake = 0;
+  let audioCtx = null, noiseBuf = null;
+
+  const player = {
+    x: 0, y: 80, vx: 0, vy: 0, ang: -Math.PI/2,
+    hp: 100, hunger: 100, thirst: 100,
+    torch: false, walkPh: 0, stepAcc: 0,
+    atkT: 0, atkCd: 0, released: false,
+    rollT: 0, rollCd: 0, hitFlash: 0,
+  };
+  let spears = [], particles = [], ripples = [];
+  let hunts = 0, berriesPicked = 0, drankRiver = false, foundTemple = false, foundVillage = false, trexDead = false;
+  let missionIdx = 0, subtitle = '', subTimer = 0, inCavePrev = false;
+
+  const VO_TEXT = {
+    intro: 'प्राचीन अमेज़न के जंगलों में स्वागत है, शिकारी! नदी, गुफाओं और मंदिर की खोज करें और ज़िंदा रहें।',
+    river: 'यह अमेज़न नदी है — पानी पीकर प्यास बुझाएँ!',
+    berry: 'बढ़िया! जंगली बेरीज़ से भूख मिटती है और जान बचती है।',
+    temple: 'वाह! आपने घने जंगल में छिपा प्राचीन मंदिर खोज लिया!',
+    village: 'आप प्राचीन कबीले की बस्ती में पहुँच गए हैं।',
+    cave: 'आप प्राचीन गुफा के अंदर हैं — अलाव के पास सुरक्षित आराम करें!',
+    trex: 'भागो! सामने विशाल T-Rex आ रहा है!',
+    dino: 'सावधान! पास में खतरनाक शिकारी डायनासोर है!',
+    hunt: 'शाबाश शिकारी! ताज़ा मांस इकट्ठा करने के लिए पास जाकर USE दबाएँ।',
+    mission: 'मिशन पूरा हुआ! अगला लक्ष्य गोल्डन एरो से देखें।',
+    victory: 'अद्भुत! आप अमेज़न के सबसे महान शिकारी बन चुके हैं!',
+    night: 'सूरज डूब रहा है... मशाल जलाए रखें और सतर्क रहें!',
+  };
+
+  function showSub(key, dur = 4.6) {
+    subtitle = VO_TEXT[key] || key;
+    subTimer = dur;
+  }
+
+  // === Procedural Natural Web Audio (zero external files!) ===
+  function ensureAudio() {
+    if (!sfxOn) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+      noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate * 2, audioCtx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      // Gentle continuous jungle breeze loop
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuf; src.loop = true;
+      const flt = audioCtx.createBiquadFilter();
+      flt.type = 'lowpass'; flt.frequency.value = 340;
+      const g = audioCtx.createGain(); g.gain.value = 0.032;
+      src.connect(flt); flt.connect(g); g.connect(audioCtx.destination);
+      src.start();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+  function playWhoosh() {
+    const ac = ensureAudio(); if (!ac || !noiseBuf) return;
+    const src = ac.createBufferSource(); src.buffer = noiseBuf;
+    const flt = ac.createBiquadFilter(); flt.type = 'bandpass';
+    flt.frequency.setValueAtTime(900, ac.currentTime);
+    flt.frequency.exponentialRampToValueAtTime(280, ac.currentTime + 0.18);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.001, ac.currentTime);
+    g.gain.linearRampToValueAtTime(0.14, ac.currentTime + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.22);
+    src.connect(flt); flt.connect(g); g.connect(ac.destination);
+    src.start(); src.stop(ac.currentTime + 0.24);
+  }
+  function playThump(freq = 110, dur = 0.18) {
+    const ac = ensureAudio(); if (!ac) return;
+    const o = ac.createOscillator(); const g = ac.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(freq, ac.currentTime);
+    o.frequency.exponentialRampToValueAtTime(34, ac.currentTime + dur);
+    g.gain.setValueAtTime(0.22, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+  }
+  function playRoar(boss = false) {
+    const ac = ensureAudio(); if (!ac) return;
+    const o = ac.createOscillator(); const g = ac.createGain();
+    o.type = 'sawtooth'; const dur = boss ? 0.85 : 0.35;
+    o.frequency.setValueAtTime(boss ? 92 : 340, ac.currentTime);
+    o.frequency.exponentialRampToValueAtTime(boss ? 42 : 120, ac.currentTime + dur);
+    const flt = ac.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = boss ? 280 : 900;
+    g.gain.setValueAtTime(0.12, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+    o.connect(flt); flt.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+  }
+  function playChime() {
+    const ac = ensureAudio(); if (!ac) return;
+    [523, 659, 784].forEach((f, idx) => {
+      const o = ac.createOscillator(); const g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      const t0 = ac.currentTime + idx * 0.08;
+      g.gain.setValueAtTime(0.001, t0); g.gain.linearRampToValueAtTime(0.09, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.32);
+      o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + 0.34);
+    });
+  }
+
+  // === Mission Helper ===
+  function missionTarget() {
+    if (missionIdx === 0) return { x: riverX(player.y), y: player.y, label: 'M1/5: Drink at Amazon River' };
+    if (missionIdx === 1) {
+      const b = berries.find(bb => bb.ready) || berries[0];
+      return { x: b.x, y: b.y, label: `M2/5: Gather Berries (${berriesPicked}/2)` };
+    }
+    if (missionIdx === 2) return { x: TEMPLE.x, y: TEMPLE.y, label: 'M3/5: Find Ancient Temple Ruins' };
+    if (missionIdx === 3) {
+      const t = creatures.find(c => c.state !== 'dead' && !c.boss) || creatures[0];
+      return { x: t.x, y: t.y, label: `M4/5: Hunt 2 Creatures (${hunts}/2)` };
+    }
+    if (missionIdx === 4) {
+      const tr = creatures.find(c => c.boss) || { x: 0, y: 0 };
+      return { x: tr.x, y: tr.y, label: 'M5/5: Defeat the Apex T-Rex!' };
+    }
+    return { x: 0, y: 0, done: true, label: 'All 5 Missions Complete!' };
+  }
+  const missionBadge = document.getElementById('missionBadge');
+  function updateMissionUI() { missionBadge.textContent = missionTarget().label; }
+  function completeMission() {
+    missionIdx++;
+    player.hp = Math.min(100, player.hp + 35);
+    playChime();
+    if (missionIdx >= 5) {
+      showSub('victory', 6);
+      document.getElementById('victoryOverlay').classList.remove('hidden');
+    } else showSub('mission', 4.5);
+    updateMissionUI();
+  }
+
+  // === Input (Keyboard + Mouse + Multi-Touch Virtual Joystick) ===
+  const keys = {};
+  let joyId = null, joyBase = { x: 0, y: 0 }, joyVec = { x: 0, y: 0 };
+  let mouseAim = { x: 0, y: 0, active: false };
+
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (!playing) return;
+    if (e.code === 'Space' || e.code === 'KeyF') { e.preventDefault(); triggerSpear(); }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerRoll();
+    if (e.code === 'KeyE') triggerUse();
+    if (e.code === 'KeyT') { player.torch = !player.torch; }
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  canvas.addEventListener('mousedown', e => {
+    if (!playing) return;
+    const r = canvas.getBoundingClientRect();
+    mouseAim.x = e.clientX - r.left; mouseAim.y = e.clientY - r.top;
+    player.ang = Math.atan2(mouseAim.y - H/2, mouseAim.x - W/2);
+    triggerSpear();
+  });
+  canvas.addEventListener('mousemove', e => {
+    const r = canvas.getBoundingClientRect();
+    mouseAim.x = e.clientX - r.left; mouseAim.y = e.clientY - r.top; mouseAim.active = true;
+  });
+
+  canvas.addEventListener('touchstart', e => {
+    if (!playing) return;
+    const r = canvas.getBoundingClientRect();
+    for (const t of e.changedTouches) {
+      const tx = t.clientX - r.left, ty = t.clientY - r.top;
+      if (tx < W * 0.52 && joyId === null) {
+        joyId = t.identifier; joyBase = { x: tx, y: ty }; joyVec = { x: 0, y: 0 };
+      }
+    }
+  }, { passive: true });
+  canvas.addEventListener('touchmove', e => {
+    const r = canvas.getBoundingClientRect();
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyId) {
+        const dx = (t.clientX - r.left) - joyBase.x;
+        const dy = (t.clientY - r.top) - joyBase.y;
+        const d = Math.hypot(dx, dy);
+        const mr = 46;
+        joyVec = d > 1 ? { x: (dx / Math.max(d, mr)), y: (dy / Math.max(d, mr)) } : { x: 0, y: 0 };
+      }
+    }
+  }, { passive: true });
+  canvas.addEventListener('touchend', e => {
+    for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; joyVec = { x: 0, y: 0 }; }
+  });
+
+  function triggerSpear() {
+    if (player.atkCd > 0) return;
+    player.atkCd = 0.48; player.atkT = 0.42; player.released = false;
+  }
+  function triggerRoll() {
+    if (player.rollCd > 0) return;
+    player.rollCd = 0.9; player.rollT = 0.25;
+    playWhoosh();
+    for (let i = 0; i < 8; i++) {
+      particles.push({ x: player.x, y: player.y, vx: (Math.random()-0.5)*70, vy: (Math.random()-0.5)*70, r: 4, life: 0.4, max: 0.4, col: '#b09a6f' });
+    }
+  }
+  function getContextAction() {
+    if (Math.abs(player.x - riverX(player.y)) < 96) return { type: 'drink', label: 'DRINK' };
+    for (const c of creatures) {
+      if (c.loot && Math.hypot(player.x - c.x, player.y - c.y) < c.r + 48) return { type: 'meat', ref: c, label: 'EAT' };
+    }
+    for (const b of berries) {
+      if (b.ready && Math.hypot(player.x - b.x, player.y - b.y) < 48) return { type: 'berry', ref: b, label: 'PICK' };
+    }
+    return null;
+  }
+  function triggerUse() {
+    const act = getContextAction(); if (!act) return;
+    if (act.type === 'drink') {
+      player.thirst = Math.min(100, player.thirst + 48);
+      player.hp = Math.min(100, player.hp + 8);
+      playChime();
+      ripples.push({ x: player.x, y: player.y, r: 6, life: 0.7 });
+      if (!drankRiver) { drankRiver = true; showSub('river', 3.6); if (missionIdx === 0) completeMission(); }
+    } else if (act.type === 'berry') {
+      act.ref.ready = false; act.ref.cd = 22;
+      player.hunger = Math.min(100, player.hunger + 30);
+      player.hp = Math.min(100, player.hp + 15);
+      berriesPicked++; playChime();
+      if (missionIdx === 1 && berriesPicked >= 2) completeMission();
+      else { showSub('berry', 3.2); updateMissionUI(); }
+    } else if (act.type === 'meat') {
+      act.ref.loot = false;
+      player.hunger = Math.min(100, player.hunger + act.ref.meat);
+      player.hp = Math.min(100, player.hp + 34);
+      playChime();
+    }
+  }
+
+  // UI buttons
+  const btnPlay = document.getElementById('btnPlay');
+  const titleOverlay = document.getElementById('titleOverlay');
+  const controlsOverlay = document.getElementById('controlsOverlay');
+  const btnUse = document.getElementById('btnUse');
+  const btnTime = document.getElementById('btnTime');
+  const btnSfx = document.getElementById('btnSfx');
+
+  btnPlay.onclick = () => {
+    ensureAudio();
+    playing = true;
+    titleOverlay.classList.add('hidden');
+    controlsOverlay.classList.remove('hidden');
+    showSub('intro', 5.2);
+    updateMissionUI();
+  };
+  document.getElementById('btnSpear').onclick = triggerSpear;
+  document.getElementById('btnRoll').onclick = triggerRoll;
+  document.getElementById('btnTorch').onclick = () => { player.torch = !player.torch; };
+  btnUse.onclick = triggerUse;
+  document.getElementById('btnContinue').onclick = () => document.getElementById('victoryOverlay').classList.add('hidden');
+  btnTime.onclick = () => {
+    timeMode = (timeMode + 1) % 3;
+    btnTime.textContent = ['DAY', 'SUNSET', 'NIGHT'][timeMode];
+    if (timeMode === 2) { player.torch = true; showSub('night', 4.0); }
+  };
+  btnSfx.onclick = () => { sfxOn = !sfxOn; btnSfx.textContent = sfxOn ? 'SFX' : 'MUTED'; };
+  document.getElementById('btnRestart').onclick = () => location.reload();
+
+  // === Update Loop ===
+  function update(dt) {
+    tAcc += dt;
+    if (subTimer > 0) subTimer -= dt;
+    shake = damp(shake, 0, 14, dt);
+
+    // River ripples
+    if (Math.random() < dt * 4) {
+      const ry = camY + (Math.random() - 0.5) * H;
+      ripples.push({ x: riverX(ry) + (Math.random() - 0.5) * 80, y: ry, r: 4, life: 1.0 });
+    }
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      ripples[i].r += dt * 26; ripples[i].life -= dt * 0.7;
+      if (ripples[i].life <= 0) ripples.splice(i, 1);
+    }
+
+    if (playing) {
+      player.atkCd = Math.max(0, player.atkCd - dt);
+      player.rollCd = Math.max(0, player.rollCd - dt);
+      player.hitFlash = Math.max(0, player.hitFlash - dt * 4);
+
+      if (player.atkT > 0) {
+        player.atkT = Math.max(0, player.atkT - dt);
+        const u = 1 - player.atkT / 0.42;
+        if (u >= 0.34 && !player.released) {
+          player.released = true; playWhoosh();
+          const ang = player.ang;
+          spears.push({ x: player.x + Math.cos(ang)*18, y: player.y + Math.sin(ang)*18, vx: Math.cos(ang)*520, vy: Math.sin(ang)*520, ang, life: 1.25 });
+        }
+      }
+
+      let ix = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+      let iy = (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) - (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0);
+      if (Math.hypot(joyVec.x, joyVec.y) > 0.08) { ix = joyVec.x; iy = joyVec.y; }
+      const il = Math.hypot(ix, iy);
+      if (il > 1) { ix /= il; iy /= il; }
+
+      if (player.rollT > 0) {
+        player.rollT -= dt;
+        const rspd = 360;
+        const rx = il > 0.1 ? ix : Math.cos(player.ang);
+        const ry = il > 0.1 ? iy : Math.sin(player.ang);
+        player.vx = rx * rspd; player.vy = ry * rspd;
+      } else {
+        const wading = isInRiver(player.x, player.y) ? 0.65 : 1.0;
+        const mspd = 195 * wading;
+        player.vx = damp(player.vx, ix * mspd, 11, dt);
+        player.vy = damp(player.vy, iy * mspd, 11, dt);
+      }
+
+      player.x = clamp(player.x + player.vx * dt, -HALF + 60, HALF - 60);
+      player.y = clamp(player.y + player.vy * dt, -HALF + 60, HALF - 60);
+
+      const spd = Math.hypot(player.vx, player.vy);
+      if (spd > 18) {
+        player.walkPh += dt * (spd / 20);
+        const ta = Math.atan2(player.vy, player.vx);
+        let da = ta - player.ang;
+        while (da > Math.PI) da -= Math.PI * 2;
+        while (da < -Math.PI) da += Math.PI * 2;
+        player.ang += da * (1 - Math.exp(-12 * dt));
+      } else if (mouseAim.active) {
+        player.ang = Math.atan2(mouseAim.y - H/2, mouseAim.x - W/2);
+      }
+
+      // Caves, Campfire, Temple & Village discovery
+      const inCave = CAVES.some(c => Math.hypot(player.x - c.x, player.y - c.y) < c.r - 8);
+      if (inCave && !inCavePrev) { showSub('cave', 4.4); player.torch = true; }
+      inCavePrev = inCave;
+
+      if (!foundTemple && Math.hypot(player.x - TEMPLE.x, player.y - TEMPLE.y) < 110) {
+        foundTemple = true; showSub('temple', 4.8);
+        if (missionIdx === 2) completeMission();
+      }
+      if (!foundVillage && Math.hypot(player.x - VILLAGE.x, player.y - VILLAGE.y) < 120) {
+        foundVillage = true; showSub('village', 4.2); playChime();
+      }
+
+      // Survival ticks
+      player.hunger = Math.max(0, player.hunger - dt * 0.45);
+      player.thirst = Math.max(0, player.thirst - dt * 0.58);
+      const nearFire = inCave || Math.hypot(player.x - CAMP.x, player.y - CAMP.y) < 95 || Math.hypot(player.x - VILLAGE.x, player.y - VILLAGE.y) < 90;
+      if (nearFire) player.hp = Math.min(100, player.hp + dt * 4.5);
+      if (player.hunger <= 0 || player.thirst <= 0) player.hp = Math.max(0, player.hp - dt * 1.5);
+      if (player.hp <= 0) {
+        player.hp = 100; player.hunger = 100; player.thirst = 100;
+        player.x = 0; player.y = 80;
+        showSub('आप सुरक्षित कैंप पर लौट आए।', 3.2);
+      }
+
+      // Context USE button
+      const act = getContextAction();
+      if (act) { btnUse.classList.remove('hidden'); btnUse.textContent = act.label; }
+      else btnUse.classList.add('hidden');
+
+      camX = damp(camX, player.x, 7.5, dt);
+      camY = damp(camY, player.y, 7.5, dt);
+    } else {
+      // Gentle living title orbit
+      camX = Math.sin(tAcc * 0.22) * 85 - 20;
+      camY = -75 + Math.cos(tAcc * 0.18) * 35;
+    }
+
+    // Spears
+    for (let i = spears.length - 1; i >= 0; i--) {
+      const s = spears[i];
+      s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+      let hit = false;
+      for (const c of creatures) {
+        if (c.state === 'dead') continue;
+        if (Math.hypot(s.x - c.x, s.y - c.y) < c.r + 12) {
+          c.hpCur -= 38; c.hitFlash = 1; hit = true; shake = c.boss ? 8 : 4;
+          playThump(c.boss ? 72 : 120, 0.2);
+          for (let k = 0; k < 10; k++) particles.push({ x: s.x, y: s.y, vx: (Math.random()-0.5)*140, vy: (Math.random()-0.5)*140, r: 3.5, life: 0.45, max: 0.45, col: '#fbbf24' });
+          if (c.hpCur <= 0) {
+            c.state = 'dead'; c.loot = true; hunts++;
+            showSub('hunt', 4.0);
+            if (c.boss) { trexDead = true; if (missionIdx === 4) completeMission(); }
+            else if (missionIdx === 3 && hunts >= 2) completeMission();
+            else updateMissionUI();
+          } else {
+            if (c.pred) { c.state = 'chase'; playRoar(c.boss); }
+            else { c.state = 'flee'; c.timer = 4; }
+          }
+          break;
+        }
+      }
+      if (hit || s.life <= 0) spears.splice(i, 1);
+    }
+
+    // Berry regen
+    for (const b of berries) {
+      if (!b.ready) { b.cd -= dt; if (b.cd <= 0) b.ready = true; }
+    }
+
+    // Creatures AI
+    const pInCave = CAVES.some(c => Math.hypot(player.x - c.x, player.y - c.y) < c.r - 8);
+    for (const c of creatures) {
+      if (c.state === 'dead') continue;
+      c.hitFlash = Math.max(0, c.hitFlash - dt * 4);
+      c.atkCd = Math.max(0, c.atkCd - dt);
+      c.timer -= dt;
+      const dp = Math.hypot(player.x - c.x, player.y - c.y);
+
+      if (playing && c.pred && !pInCave && dp < (c.boss ? 290 : 210)) {
+        if (c.state !== 'chase') { c.state = 'chase'; playRoar(c.boss); showSub(c.boss ? 'trex' : 'dino', 3.4); }
+      } else if (c.state === 'chase' && (!playing || pInCave || dp > 360)) {
+        c.state = 'wander'; c.timer = 2;
+      }
+
+      let sp = 0, tx = c.tx, ty = c.ty;
+      if (c.state === 'chase') {
+        tx = player.x; ty = player.y; sp = c.spd;
+        if (dp < c.r + 22 && c.atkCd <= 0) {
+          c.atkCd = c.boss ? 1.2 : 0.95;
+          player.hp = Math.max(0, player.hp - c.dmg); player.hitFlash = 1; shake = 9;
+          playThump(65, 0.25);
+        }
+      } else if (c.state === 'flee') {
+        tx = c.x + (c.x - player.x); ty = c.y + (c.y - player.y); sp = c.spd * 1.25;
+        if (c.timer <= 0) c.state = 'wander';
+      } else {
+        if (c.timer <= 0 || Math.hypot(c.tx - c.x, c.ty - c.y) < 18) {
+          c.tx = c.hx + (Math.random() - 0.5) * 260;
+          c.ty = c.hy + (Math.random() - 0.5) * 260;
+          c.timer = 2.5 + Math.random() * 4;
+        }
+        tx = c.tx; ty = c.ty; sp = c.spd * 0.42;
+      }
+      const dx = tx - c.x, dy = ty - c.y, dl = Math.hypot(dx, dy);
+      if (dl > 4) {
+        c.ang = Math.atan2(dy, dx);
+        const nx = c.x + (dx / dl) * sp * dt;
+        const ny = c.y + (dy / dl) * sp * dt;
+        if (!isInRiver(nx, ny) || c.state === 'chase') { c.x = clamp(nx, -HALF+80, HALF-80); c.y = clamp(ny, -HALF+80, HALF-80); }
+        c.ph += dt * (sp / 22);
+      }
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.92; p.vy *= 0.92; p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  // === Rich Painterly Rendering ===
+  function drawCampfire(wx, wy) {
+    // Stone ring
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 / 6) * i;
+      ctx.fillStyle = '#57534e';
+      ctx.beginPath(); ctx.arc(wx + Math.cos(a)*14, wy + Math.sin(a)*14, 5, 0, Math.PI*2); ctx.fill();
+    }
+    const fl = 1 + Math.sin(tAcc * 11 + wx) * 0.18;
+    const grd = ctx.createRadialGradient(wx, wy, 2, wx, wy, 48 * fl);
+    grd.addColorStop(0, 'rgba(255,180,55,0.65)'); grd.addColorStop(1, 'rgba(255,110,20,0)');
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(wx, wy, 48 * fl, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(wx, wy, 9 * fl, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(wx, wy, 4.5 * fl, 0, Math.PI*2); ctx.fill();
+  }
+
+  function drawCreature(c) {
+    ctx.save(); ctx.translate(c.x, c.y);
+    // Grounded contact shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.beginPath(); ctx.ellipse(4, 7, c.r * 1.12, c.r * 0.62, 0, 0, Math.PI*2); ctx.fill();
+
+    if (c.state === 'dead') {
+      ctx.rotate(c.ang + 0.5);
+      ctx.fillStyle = '#3f2e22';
+      ctx.beginPath(); ctx.ellipse(0, 0, c.r * 0.9, c.r * 0.5, 0, 0, Math.PI*2); ctx.fill();
+      if (c.loot) {
+        const pulse = 1 + Math.sin(tAcc * 6) * 0.15;
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(0, 0, 8 * pulse, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 2; ctx.stroke();
+      }
+      ctx.restore(); return;
+    }
+
+    ctx.rotate(c.ang);
+    const sway = Math.sin(c.ph) * 0.18;
+    const fill = c.hitFlash > 0.2 ? '#fef08a' : c.col;
+
+    // Articulated tail
+    ctx.strokeStyle = fill; ctx.lineCap = 'round';
+    ctx.lineWidth = c.r * 0.45;
+    ctx.beginPath(); ctx.moveTo(-c.r * 0.6, 0);
+    ctx.quadraticCurveTo(-c.r * 1.25, sway * c.r * 1.6, -c.r * 1.75, sway * c.r * 2.2);
+    ctx.stroke();
+
+    // Stepping legs
+    ctx.fillStyle = fill;
+    for (const s of [-1, 1]) {
+      const off = Math.sin(c.ph + (s > 0 ? 0 : Math.PI)) * 5;
+      ctx.beginPath(); ctx.ellipse(off + c.r*0.25, s*c.r*0.58, 5, 4, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-off - c.r*0.25, s*c.r*0.58, 5, 4, 0, 0, Math.PI*2); ctx.fill();
+    }
+
+    // Organic sculpted body
+    ctx.fillStyle = fill;
+    ctx.beginPath(); ctx.ellipse(0, 0, c.r, c.r * 0.68, 0, 0, Math.PI*2); ctx.fill();
+
+    // Species details!
+    if (c.type === 'apato') {
+      ctx.strokeStyle = fill; ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.moveTo(c.r*0.5, 0); ctx.quadraticCurveTo(c.r*1.3, sway*14, c.r*1.85, sway*20); ctx.stroke();
+      ctx.fillStyle = c.acc; ctx.beginPath(); ctx.arc(c.r*1.92, sway*20, 10, 0, Math.PI*2); ctx.fill();
+    } else if (c.type === 'stego') {
+      ctx.fillStyle = c.acc;
+      for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.ellipse(i*9, 0, 4, 9, 0, 0, Math.PI*2); ctx.fill(); }
+    } else if (c.type === 'trice') {
+      ctx.fillStyle = c.acc;
+      ctx.beginPath(); ctx.arc(c.r*0.72, 0, c.r*0.58, -1.2, 1.2); ctx.fill();
+      ctx.strokeStyle = '#f5f0e1'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(c.r*0.9, -7); ctx.lineTo(c.r*1.45, -10);
+      ctx.moveTo(c.r*0.9, 7); ctx.lineTo(c.r*1.45, 10); ctx.stroke();
+    } else if (c.type === 'trex') {
+      ctx.fillStyle = c.acc;
+      ctx.beginPath(); ctx.ellipse(c.r*0.92, 0, 16, 11, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(c.r*1.05, -5, 2.5, 0, Math.PI*2); ctx.arc(c.r*1.05, 5, 2.5, 0, Math.PI*2); ctx.fill();
+    } else {
+      ctx.fillStyle = c.acc;
+      ctx.beginPath(); ctx.ellipse(c.r*0.86, 0, c.r*0.42, c.r*0.34, 0, 0, Math.PI*2); ctx.fill();
+      if (c.type === 'stag' || c.type === 'bull') {
+        ctx.strokeStyle = '#e7dcc6'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(c.r*0.85, -5); ctx.lineTo(c.r*1.2, -13);
+        ctx.moveTo(c.r*0.85, 5); ctx.lineTo(c.r*1.2, 13); ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Damage health bar
+    if (c.hpCur < c.hp) {
+      const bw = Math.max(28, c.r * 1.4);
+      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(c.x - bw/2, c.y - c.r - 14, bw, 5);
+      ctx.fillStyle = c.pred ? '#ef4444' : '#f59e0b';
+      ctx.fillRect(c.x - bw/2, c.y - c.r - 14, bw * Math.max(0, c.hpCur / c.hp), 5);
+    }
+  }
+
+  function drawHunter() {
+    ctx.save(); ctx.translate(player.x, player.y);
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath(); ctx.ellipse(3, 6, 13, 8, 0, 0, Math.PI*2); ctx.fill();
+    ctx.rotate(player.ang);
+
+    const stride = Math.hypot(player.vx, player.vy) > 18 ? Math.sin(player.walkPh) * 5 : 0;
+    const atkArc = player.atkT > 0 ? fivePhaseArc(1 - player.atkT / 0.42) : 0;
+
+    // Leather backpack
+    ctx.fillStyle = '#4e331e'; ctx.beginPath(); ctx.roundRect(-12, -8, 10, 16, 4); ctx.fill();
+    // Shoulders & tanned tunic
+    ctx.fillStyle = player.hitFlash > 0.2 ? '#fca5a5' : '#6c492c';
+    ctx.beginPath(); ctx.ellipse(0, 0, 9, 13, 0, 0, Math.PI*2); ctx.fill();
+    // Head + hair
+    ctx.fillStyle = '#d4a17a'; ctx.beginPath(); ctx.arc(3, 0, 7.5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#231710'; ctx.beginPath(); ctx.arc(1, 0, 7.3, Math.PI*0.55, Math.PI*1.45); ctx.fill();
+    // Right arm holding hunting spear
+    ctx.strokeStyle = '#d4a17a'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(2, 10); ctx.lineTo(12 + atkArc * 10, 12 + stride * 0.4); ctx.stroke();
+    if (player.atkT <= 0 || (1 - player.atkT / 0.42) < 0.34) {
+      ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-4 + atkArc * 8, 12); ctx.lineTo(32 + atkArc * 10, 12); ctx.stroke();
+      ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.moveTo(32 + atkArc * 10, 9); ctx.lineTo(41 + atkArc * 10, 12); ctx.lineTo(32 + atkArc * 10, 15); ctx.fill();
+    }
+    // Left arm holding fire torch
+    if (player.torch) {
+      ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(6, -11); ctx.lineTo(22, -13); ctx.stroke();
+      const f = 1 + Math.sin(tAcc * 14) * 0.22;
+      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(24, -13, 6 * f, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(24, -13, 3 * f, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function draw() {
+    const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
+    ctx.fillStyle = '#1f4421';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.translate(W/2 - camX + sx, H/2 - camY + sy);
+
+    // Rich dappled jungle floor moss patches (viewport culled)
+    const minX = camX - W/2 - 120, maxX = camX + W/2 + 120;
+    const minY = camY - H/2 - 120, maxY = camY + H/2 + 120;
+    for (let gx = Math.floor(minX/140)*140; gx <= maxX; gx += 140) {
+      for (let gy = Math.floor(minY/140)*140; gy <= maxY; gy += 140) {
+        const h = ((Math.sin(gx * 0.017 + gy * 0.013) + 1) * 0.5);
+        ctx.fillStyle = h > 0.5 ? 'rgba(54,108,42,0.45)' : 'rgba(22,52,24,0.38)';
+        ctx.beginPath(); ctx.arc(gx + h*30, gy - h*25, 92, 0, Math.PI*2); ctx.fill();
+      }
+    }
+
+    // Winding muddy jungle trail connecting camp -> caves -> temple -> village
+    ctx.strokeStyle = '#6b4e2f'; ctx.lineWidth = 44; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(CAMP.x, CAMP.y); ctx.lineTo(0, -60); ctx.lineTo(TEMPLE.x, TEMPLE.y);
+    ctx.moveTo(0, -60); ctx.lineTo(CAVES[0].x, CAVES[0].y);
+    ctx.moveTo(CAMP.x, CAMP.y); ctx.lineTo(VILLAGE.x, VILLAGE.y); ctx.stroke();
+
+    // Winding Amazon River (sandbank + flowing emerald water)
+    ctx.beginPath();
+    for (let y = Math.floor(minY/40)*40 - 40; y <= maxY + 40; y += 40) {
+      const rx = riverX(y);
+      if (y === Math.floor(minY/40)*40 - 40) ctx.moveTo(rx, y); else ctx.lineTo(rx, y);
+    }
+    ctx.strokeStyle = '#9c8356'; ctx.lineWidth = 178; ctx.stroke();
+    ctx.strokeStyle = '#115e59'; ctx.lineWidth = 136; ctx.stroke();
+    ctx.strokeStyle = '#0f766e'; ctx.lineWidth = 96; ctx.stroke();
+
+    // River ripples & lilypads
+    ctx.strokeStyle = 'rgba(204,251,241,0.35)'; ctx.lineWidth = 1.6;
+    for (const rp of ripples) { ctx.globalAlpha = Math.max(0, rp.life); ctx.beginPath(); ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI*2); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    for (const lp of lilies) {
+      if (lp.x < minX || lp.x > maxX || lp.y < minY || lp.y > maxY) continue;
+      ctx.fillStyle = '#2f855a'; ctx.beginPath(); ctx.arc(lp.x, lp.y, lp.r, lp.rot, lp.rot + Math.PI*1.8); ctx.lineTo(lp.x, lp.y); ctx.fill();
+    }
+
+    // Ferns & wildflowers
+    for (const pl of plants) {
+      if (pl.x < minX || pl.x > maxX || pl.y < minY || pl.y > maxY) continue;
+      ctx.fillStyle = '#2d6a31'; ctx.beginPath(); ctx.arc(pl.x, pl.y, pl.r, 0, Math.PI*2); ctx.fill();
+      if (pl.flower) { ctx.fillStyle = pl.flower; ctx.beginPath(); ctx.arc(pl.x+2, pl.y-1, 2.8, 0, Math.PI*2); ctx.fill(); }
+    }
+
+    // Berry bushes
+    for (const b of berries) {
+      if (b.x < minX || b.x > maxX || b.y < minY || b.y > maxY) continue;
+      ctx.fillStyle = '#1e4d23'; ctx.beginPath(); ctx.arc(b.x, b.y, 14, 0, Math.PI*2); ctx.fill();
+      if (b.ready) {
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(b.x-5, b.y-3, 3.2, 0, Math.PI*2); ctx.arc(b.x+4, b.y-2, 3.2, 0, Math.PI*2); ctx.arc(b.x, b.y+5, 3.2, 0, Math.PI*2); ctx.fill();
+      }
+    }
+
+    // Rocks
+    for (const r of rocks) {
+      if (r.x < minX || r.x > maxX || r.y < minY || r.y > maxY) continue;
+      ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.arc(r.x+4, r.y+5, r.r, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#57534e'; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#3f6212'; ctx.beginPath(); ctx.arc(r.x-r.r*0.2, r.y-r.r*0.2, r.r*0.55, 0, Math.PI*2); ctx.fill();
+    }
+
+    // Base Camp Tent & Fire
+    ctx.fillStyle = '#926033';
+    ctx.beginPath(); ctx.moveTo(CAMP.x-35, CAMP.y-28); ctx.lineTo(CAMP.x-8, CAMP.y-12); ctx.lineTo(CAMP.x-35, CAMP.y+12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#b9834e';
+    ctx.beginPath(); ctx.moveTo(CAMP.x-35, CAMP.y-28); ctx.lineTo(CAMP.x-62, CAMP.y-10); ctx.lineTo(CAMP.x-35, CAMP.y+12); ctx.closePath(); ctx.fill();
+    drawCampfire(CAMP.x + 14, CAMP.y - 4);
+
+    // Ancient Overgrown Temple Ruins + Golden Treasure Chest
+    ctx.fillStyle = '#575e56'; ctx.fillRect(TEMPLE.x - 84, TEMPLE.y - 72, 168, 144);
+    ctx.strokeStyle = '#3f6212'; ctx.lineWidth = 6; ctx.strokeRect(TEMPLE.x - 84, TEMPLE.y - 72, 168, 144);
+    ctx.fillStyle = '#78716c';
+    for (const [cx, cy] of [[-62,-50],[62,-50],[-62,50],[62,50],[0,-50]]) { ctx.beginPath(); ctx.arc(TEMPLE.x+cx, TEMPLE.y+cy, 12, 0, Math.PI*2); ctx.fill(); }
+    ctx.fillStyle = '#eab308'; ctx.fillRect(TEMPLE.x - 14, TEMPLE.y - 10, 28, 20);
+    ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2; ctx.strokeRect(TEMPLE.x - 14, TEMPLE.y - 10, 28, 20);
+    drawCampfire(TEMPLE.x - 36, TEMPLE.y + 32); drawCampfire(TEMPLE.x + 36, TEMPLE.y + 32);
+
+    // Tribal Village Huts + Bonfire
+    for (const [hx, hy] of [[-52,-32],[58,-24],[0,-58]]) {
+      ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.beginPath(); ctx.arc(VILLAGE.x+hx+6, VILLAGE.y+hy+6, 30, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#854d0e'; ctx.beginPath(); ctx.arc(VILLAGE.x+hx, VILLAGE.y+hy, 28, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#a16207'; ctx.beginPath(); ctx.arc(VILLAGE.x+hx, VILLAGE.y+hy, 16, 0, Math.PI*2); ctx.fill();
+    }
+    drawCampfire(VILLAGE.x, VILLAGE.y + 12);
+
+    // Prehistoric Caves (walk-in stone shelters!)
+    for (const cv of CAVES) {
+      ctx.fillStyle = '#292524'; ctx.beginPath(); ctx.arc(cv.x, cv.y, cv.r, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#57534e'; ctx.lineWidth = 14; ctx.beginPath(); ctx.arc(cv.x, cv.y, cv.r, 0.45*Math.PI, 2.05*Math.PI); ctx.stroke();
+      drawCampfire(cv.x, cv.y);
+    }
+
+    // Creatures + Hunter
+    for (const c of creatures) {
+      if (c.x < minX-80 || c.x > maxX+80 || c.y < minY-80 || c.y > maxY+80) continue;
+      drawCreature(c);
+    }
+    drawHunter();
+
+    // Flying spears
+    for (const s of spears) {
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.ang);
+      ctx.strokeStyle = '#92400e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-18,0); ctx.lineTo(14,0); ctx.stroke();
+      ctx.fillStyle = '#f1f5f9'; ctx.beginPath(); ctx.moveTo(14,-3.5); ctx.lineTo(24,0); ctx.lineTo(14,3.5); ctx.fill();
+      ctx.restore();
+    }
+
+    // Particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.max);
+      ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Towering Rainforest Canopy & Palms (top layer!)
+    for (const tr of trees) {
+      if (tr.x < minX-60 || tr.x > maxX+60 || tr.y < minY-60 || tr.y > maxY+60) continue;
+      const sway = Math.sin(tAcc * 1.4 + tr.phase) * 3.5;
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.arc(tr.x+10, tr.y+12, tr.r*0.95, 0, Math.PI*2); ctx.fill();
+      if (tr.palm) {
+        ctx.strokeStyle = '#15803d'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+        for (let k = 0; k < 6; k++) {
+          const a = (Math.PI*2/6)*k + tr.phase;
+          ctx.beginPath(); ctx.moveTo(tr.x+sway, tr.y); ctx.lineTo(tr.x+sway+Math.cos(a)*tr.r*1.1, tr.y+Math.sin(a)*tr.r*1.1); ctx.stroke();
+        }
+        ctx.fillStyle = '#166534'; ctx.beginPath(); ctx.arc(tr.x+sway, tr.y, 7, 0, Math.PI*2); ctx.fill();
+      } else {
+        ctx.fillStyle = tr.hue > 0.5 ? 'rgba(21,94,40,0.92)' : 'rgba(28,112,42,0.90)';
+        ctx.beginPath(); ctx.arc(tr.x+sway, tr.y, tr.r, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = 'rgba(74,158,64,0.45)';
+        ctx.beginPath(); ctx.arc(tr.x+sway-tr.r*0.24, tr.y-tr.r*0.22, tr.r*0.58, 0, Math.PI*2); ctx.fill();
+      }
+    }
+
+    // Fireflies at sunset/night
+    if (timeMode >= 1) {
+      for (const f of fireflies) {
+        const fx = f.x + Math.sin(tAcc*f.sp + f.ph)*24, fy = f.y + Math.cos(tAcc*f.sp*0.8 + f.ph)*18;
+        ctx.fillStyle = `rgba(250,240,110,${0.4 + 0.5*Math.sin(tAcc*3+f.ph)})`;
+        ctx.beginPath(); ctx.arc(fx, fy, 2.6, 0, Math.PI*2); ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // Dynamic Sunset / Night Lighting Overlay with Torch & Campfire Cutouts!
+    if (timeMode > 0) {
+      lctx.clearRect(0, 0, W, H);
+      lctx.fillStyle = timeMode === 1 ? 'rgba(220,95,28,0.22)' : 'rgba(6,14,32,0.72)';
+      lctx.fillRect(0, 0, W, H);
+      lctx.globalCompositeOperation = 'destination-out';
+      const cut = (wx, wy, rad) => {
+        const px = W/2 + (wx - camX), py = H/2 + (wy - camY);
+        const g = lctx.createRadialGradient(px, py, rad*0.12, px, py, rad);
+        g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        lctx.fillStyle = g; lctx.beginPath(); lctx.arc(px, py, rad, 0, Math.PI*2); lctx.fill();
+      };
+      if (player.torch) cut(player.x, player.y, 175 + Math.sin(tAcc*12)*10);
+      cut(CAMP.x+14, CAMP.y-4, 150);
+      cut(VILLAGE.x, VILLAGE.y+12, 150);
+      cut(TEMPLE.x, TEMPLE.y, 145);
+      for (const cv of CAVES) cut(cv.x, cv.y, 145);
+      lctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(lightCanvas, 0, 0);
+    }
+
+    if (!playing) return;
+
+    // HUD: Survival Bars (top-left)
+    ctx.fillStyle = 'rgba(8,14,10,0.74)'; ctx.beginPath(); ctx.roundRect(12, 12, 150, 56, 10); ctx.fill();
+    ctx.strokeStyle = 'rgba(245,200,90,0.45)'; ctx.lineWidth = 1.4; ctx.stroke();
+    const drawBar = (y, lbl, val, col) => {
+      ctx.fillStyle = '#e7e5e4'; ctx.font = 'bold 10px sans-serif'; ctx.fillText(lbl, 20, y+8);
+      ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(62, y, 88, 9);
+      ctx.fillStyle = col; ctx.fillRect(62, y, 88 * clamp(val/100, 0, 1), 9);
+    };
+    drawBar(20, 'HP', player.hp, '#ef4444');
+    drawBar(35, 'FOOD', player.hunger, '#f59e0b');
+    drawBar(50, 'WATER', player.thirst, '#06b6d4');
+
+    // Circular Minimap (top-right)
+    const mr = 46, mx = W - mr - 12, my = mr + 12;
+    ctx.save(); ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI*2); ctx.clip();
+    ctx.fillStyle = '#143219'; ctx.fillRect(mx-mr, my-mr, mr*2, mr*2);
+    const sc = mr / (HALF * 0.92);
+    ctx.strokeStyle = '#0f766e'; ctx.lineWidth = 5;
+    ctx.beginPath();
+    for (let y = -HALF; y <= HALF; y += 120) { const x = mx + riverX(y)*sc, yy = my + y*sc; if (y === -HALF) ctx.moveTo(x, yy); else ctx.lineTo(x, yy); }
+    ctx.stroke();
+    ctx.fillStyle = '#eab308'; ctx.fillRect(mx+TEMPLE.x*sc-3, my+TEMPLE.y*sc-3, 6, 6);
+    ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(mx+VILLAGE.x*sc, my+VILLAGE.y*sc, 3.2, 0, Math.PI*2); ctx.fill();
+    for (const cv of CAVES) { ctx.fillStyle = '#d6d3d1'; ctx.fillRect(mx+cv.x*sc-2.5, my+cv.y*sc-2.5, 5, 5); }
+    for (const c of creatures) {
+      if (c.state === 'dead') continue;
+      ctx.fillStyle = c.pred ? '#ef4444' : '#a3e635';
+      ctx.beginPath(); ctx.arc(mx+c.x*sc, my+c.y*sc, c.boss ? 3.2 : 2, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(mx+player.x*sc, my+player.y*sc, 3.2, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(245,200,90,0.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI*2); ctx.stroke();
+
+    // Golden Mission Direction Arrow around player
+    const mt = missionTarget();
+    if (!mt.done && Math.hypot(mt.x - player.x, mt.y - player.y) > 95) {
+      const a = Math.atan2(mt.y - player.y, mt.x - player.x);
+      const ax = W/2 + Math.cos(a) * 58, ay = H/2 + Math.sin(a) * 58;
+      ctx.save(); ctx.translate(ax, ay); ctx.rotate(a);
+      ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-5, -5.5); ctx.lineTo(-2, 0); ctx.lineTo(-5, 5.5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    // Touch Joystick indicator
+    if (joyId !== null) {
+      ctx.strokeStyle = 'rgba(255,245,210,0.45)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(joyBase.x, joyBase.y, 44, 0, Math.PI*2); ctx.stroke();
+      ctx.fillStyle = 'rgba(251,191,36,0.75)';
+      ctx.beginPath(); ctx.arc(joyBase.x + joyVec.x*34, joyBase.y + joyVec.y*34, 18, 0, Math.PI*2); ctx.fill();
+    }
+
+    // Hindi Narrator Subtitle Banner
+    if (subTimer > 0 && subtitle) {
+      ctx.font = 'bold 13px sans-serif';
+      const tw = Math.min(W - 40, ctx.measureText(subtitle).width + 32);
+      ctx.fillStyle = 'rgba(6,12,8,0.82)'; ctx.beginPath(); ctx.roundRect(W/2 - tw/2, H - 44, tw, 30, 15); ctx.fill();
+      ctx.strokeStyle = 'rgba(251,191,36,0.7)'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.fillStyle = '#fef3c7'; ctx.textAlign = 'center'; ctx.fillText(subtitle, W/2, H - 24);
+      ctx.textAlign = 'left';
+    }
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
