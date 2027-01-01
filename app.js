@@ -34,9 +34,13 @@ const MOODS = {
     waterDeep:   new THREE.Color(0x071513),
     ambientTint: new THREE.Color(0xc8d2c8),
     torchInt:    0.0,
+    emissiveInt: 0.25,
+    volInt:      0.34,
+    volColor:    new THREE.Color(0xf4f7f2),
     fireflyOp:   0.0,
     specBoost:   1.48,
     exposure:    0.90,
+    rainDefault: false,
     status:      'MISTY MORNING'
   },
   sunset: {
@@ -57,9 +61,13 @@ const MOODS = {
     waterDeep:   new THREE.Color(0x0f1a1b),
     ambientTint: new THREE.Color(0xe6c8b0),
     torchInt:    5.5,
+    emissiveInt: 1.35,
+    volInt:      0.52,
+    volColor:    new THREE.Color(0xffd09a),
     fireflyOp:   0.75,
     specBoost:   1.55,
-    exposure:    1.08,
+    exposure:    0.98,
+    rainDefault: false,
     status:      'GOLDEN HAZE'
   },
   night: {
@@ -80,10 +88,41 @@ const MOODS = {
     waterDeep:   new THREE.Color(0x060f14),
     ambientTint: new THREE.Color(0x7e99ab),
     torchInt:    12.5,
+    emissiveInt: 2.35,
+    volInt:      0.62,
+    volColor:    new THREE.Color(0x9bc4e8),
     fireflyOp:   1.0,
     specBoost:   1.18,
-    exposure:    1.12,
+    exposure:    1.04,
+    rainDefault: false,
     status:      'MOONLIT RIVER'
+  },
+  storm: {
+    skyTop:      new THREE.Color(0x0b1520),
+    skyMid:      new THREE.Color(0x1c2f3e),
+    skyHorizon:  new THREE.Color(0x364d5d),
+    sunColor:    new THREE.Color(0xa6cbe6),
+    sunDir:      new THREE.Vector3(0.52, 0.30, -0.80).normalize(),
+    sunGlow:     0.72,
+    fogColor:    new THREE.Color(0x233644),
+    fogDensity:  0.0042,
+    hemiSky:     new THREE.Color(0x7da2c2),
+    hemiGround:  new THREE.Color(0x121d1b),
+    hemiInt:     0.86,
+    dirInt:      1.25,
+    waterShallow:new THREE.Color(0x1e332b),
+    waterMid:    new THREE.Color(0x0d1f26),
+    waterDeep:   new THREE.Color(0x050e13),
+    ambientTint: new THREE.Color(0x88a4b6),
+    torchInt:    14.5,
+    emissiveInt: 2.85,
+    volInt:      0.92,
+    volColor:    new THREE.Color(0x8ec0e8),
+    fireflyOp:   0.65,
+    specBoost:   1.65,
+    exposure:    1.08,
+    rainDefault: true,
+    status:      'STORM RIVER'
   }
 };
 
@@ -747,6 +786,16 @@ const waterMat = new THREE.ShaderMaterial({
     uBoatSpeed:   { value: 6.5 },
     uTorchPos:    { value: new THREE.Vector3(0, 2, 0) },
     uTorchInt:    { value: 0.0 },
+    uRain:        { value: 1.0 },
+    uEmissiveInt: { value: 2.85 },
+    uLightning:   { value: 0.0 },
+    uBeacons:     { value: [
+      new THREE.Vector4(ISLET_X, 18.0, ISLET_Z + 8.0, 1.4),
+      new THREE.Vector4(ISLET_X - 7.5, 13.0, ISLET_Z + 12.0, 1.0),
+      new THREE.Vector4(ISLET_X + 7.5, 13.0, ISLET_Z + 12.0, 1.0),
+      new THREE.Vector4(-44.0, 3.8, -58.0, 1.15),
+      new THREE.Vector4(48.0, 4.2, -74.0, 1.10)
+    ] },
     uWake:        { value: wakeUniforms },
     uRocks:       { value: submergedRocks }
   },
@@ -765,12 +814,13 @@ const waterMat = new THREE.ShaderMaterial({
     }
   `,
   fragmentShader: /* glsl */ `
-    uniform float uTime, uFogDens, uSpecBoost, uBoatSpeed, uTorchInt;
+    uniform float uTime, uFogDens, uSpecBoost, uBoatSpeed, uTorchInt, uRain, uEmissiveInt, uLightning;
     uniform vec3 uSunDir, uSunCol, uSkyTop, uSkyHor, uFogCol, uShallow, uMid, uDeep, uBoatPos, uTorchPos;
     uniform vec2 uBoatDir;
     uniform sampler2D uBedTex, uMudTex, uRockTex;
     uniform vec4 uWake[${WAKE_COUNT}];
     uniform vec4 uRocks[24];
+    uniform vec4 uBeacons[5];
     varying vec3 vWPos;
 
     ${TERRAIN_HEIGHT_GLSL}
@@ -830,6 +880,20 @@ const waterMat = new THREE.ShaderMaterial({
       float micro2 = (vnoise(xz * 6.4 - vec2(uTime * 1.1, -uTime * 1.4)) - 0.5) * 0.14 * chopScale;
       N = normalize(N + vec3(micro, 0.0, micro2));
 
+      // Delicate animated circular raindrop impact rings across the wet river surface
+      if (uRain > 0.05 && distCam < 68.0) {
+        vec2 rGrid = xz * 1.25;
+        vec2 cell = floor(rGrid);
+        vec2 f = fract(rGrid) - 0.5;
+        float rHash = hash(cell);
+        float phase = fract(uTime * 1.55 + rHash * 9.1);
+        vec2 dropOff = (vec2(hash(cell + 1.7), hash(cell + 3.1)) - 0.5) * 0.52;
+        float rd = length(f - dropOff);
+        float ring = sin((rd - phase * 0.38) * 52.0) * exp(-abs(rd - phase * 0.38) * 22.0) * (1.0 - phase);
+        float rFade = uRain * (1.0 - smoothstep(14.0, 64.0, distCam)) * 0.11;
+        N = normalize(N + vec3(normalize(f - dropOff + vec2(1e-4)) * ring * rFade, 0.0).xzy);
+      }
+
       vec3 V = normalize(cameraPosition - vWPos);
       vec3 L = normalize(uSunDir);
 
@@ -876,19 +940,39 @@ const waterMat = new THREE.ShaderMaterial({
       // Broad gleaming sunlit right side + crisp liquid-silver specular sparkles!
       vec3 H = normalize(L + V);
       float ndh = max(dot(N, H), 0.0);
-      float specSheen = pow(ndh, 14.0) * 0.22;
-      float specBroad = pow(ndh, 48.0) * 0.42;
-      float specSpark = pow(ndh, 240.0) * 2.2;
-      float specUltra = pow(ndh, 760.0) * 3.1;
-      col += uSunCol * (specSheen + specBroad + specSpark + specUltra) * uSpecBoost;
+      float specSheen = pow(ndh, 14.0) * 0.20;
+      float specBroad = pow(ndh, 52.0) * 0.38;
+      float specSpark = pow(ndh, 240.0) * 2.1;
+      float specUltra = pow(ndh, 760.0) * 3.0;
+      col += uSunCol * (specSheen + specBroad + specSpark + specUltra) * (uSpecBoost + uLightning * 1.4);
 
-      // Dynamic warm torch reflection on water during Sunset/Night
+      // Subtle cool sheet-lightning flash across wet river surface during Storm
+      col += vec3(0.62, 0.80, 1.0) * uLightning * (0.28 + fres * 0.55);
+
+      // Dynamic warm torch reflection on water during Sunset/Night/Storm
       if (uTorchInt > 0.05) {
         vec3 tVec = uTorchPos - vWPos;
         float tDist = length(tVec);
         vec3 tH = normalize(normalize(tVec) + V);
-        float tSpec = pow(max(dot(N, tH), 0.0), 38.0) / (1.0 + tDist * tDist * 0.075);
-        col += vec3(1.0, 0.56, 0.22) * tSpec * uTorchInt * 1.5;
+        float tSpec = pow(max(dot(N, tH), 0.0), 48.0) / (1.0 + tDist * tDist * 0.12);
+        col += vec3(1.0, 0.54, 0.18) * tSpec * uTorchInt * 0.85;
+      }
+
+      // === Crisp Narrow Mirror-Like Reflections of Temple Braziers, Runes & Cave Fires ===
+      if (uEmissiveInt > 0.25) {
+        for (int i = 0; i < 5; i++) {
+          vec4 b = uBeacons[i];
+          vec3 bVec = b.xyz - vWPos;
+          float bDist = length(bVec);
+          vec3 bDir = bVec / (bDist + 1e-4);
+          vec3 bH = normalize(bDir + V);
+          // Narrow wet-asphalt-style shimmering amber vertical ribbons!
+          float alignX = max(dot(normalize(vec2(R.x, R.z) + vec2(1e-4)), normalize(bDir.xz + vec2(1e-4))), 0.0);
+          float specB = pow(max(dot(N, bH), 0.0), 120.0);
+          float streak = pow(alignX, 240.0) * (1.0 - smoothstep(0.0, 0.22, abs(R.y - bDir.y * 0.9)));
+          float atten = b.w / (1.0 + bDist * 0.014);
+          col += vec3(1.0, 0.52, 0.14) * (specB * 0.42 + streak * 0.34) * uEmissiveInt * atten * (0.55 + fres * 0.55);
+        }
       }
 
       // === Crisp Turbulent Boat Kelvin V-Wake & Churning Stern Foam ===
@@ -1019,15 +1103,16 @@ for (let i = 0; i < 1280; i++) {
   const sc = 0.92 + rngTree() * 1.25;
   treeCoords.push({ x, y, z, sc, lean: (rngTree() - 0.5) * 0.22 * -side, rot: rngTree() * Math.PI * 2 });
 }
-// Extra lush canopy framing the iconic central rocky islet!
-for (let i = 0; i < 38; i++) {
+// Extra lush canopy framing the iconic central rocky islet (outside temple plinth!)
+for (let i = 0; i < 34; i++) {
   const ang = rngTree() * Math.PI * 2;
-  const r = Math.sqrt(rngTree()) * 14.5;
+  const r = 11.2 + rngTree() * 6.0;
   const x = ISLET_X + Math.cos(ang) * r;
-  const z = ISLET_Z + Math.sin(ang) * r * 1.25;
+  const z = ISLET_Z + Math.sin(ang) * r * 1.15;
+  if (z > ISLET_Z + 8 && Math.abs(x - ISLET_X) < 7.5) continue; // keep front stairs clear!
   const y = terrainHeight(x, z);
-  if (y < 1.2) continue;
-  treeCoords.push({ x, y, z, sc: 0.72 + rngTree() * 0.65, lean: 0.08, rot: rngTree() * Math.PI * 2 });
+  if (y < 0.8) continue;
+  treeCoords.push({ x, y, z, sc: 0.65 + rngTree() * 0.55, lean: 0.12, rot: rngTree() * Math.PI * 2 });
 }
 
 const trunkIM = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCoords.length);
@@ -1128,30 +1213,198 @@ for (const r of reedSpots) {
 }
 scene.add(reedIM);
 
-// === 6. Ancient Mossy Temple Ruins on the Central Rocky Islet (Primal Dawn Identity!) ===
+// === 6. Procedural Stepped Ancient Temple + Emissive Runes + Braziers + Volumetric Shafts ===
+function makeEmissiveRuneTex() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#ffaa3a';
+  ctx.fillStyle = '#ff8c24';
+  ctx.lineWidth = 6;
+  // Horizontal carved rune frieze bands & glowing doorway strips
+  for (const y of [44, 128, 212]) {
+    ctx.beginPath();
+    ctx.moveTo(16, y); ctx.lineTo(240, y);
+    ctx.stroke();
+    for (let x = 28; x < 236; x += 28) {
+      ctx.fillRect(x, y - 10, 10, 20);
+      if ((x / 28) % 2 === 0) ctx.fillRect(x + 14, y - 6, 6, 12);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const runeEmissiveTex = makeEmissiveRuneTex();
+
 const ruinMat = new THREE.MeshStandardMaterial({
   map: texRockCol,
   normalMap: texRockNorm,
-  color: new THREE.Color(0x6b7467),
-  roughness: 0.88
+  color: new THREE.Color(0x6c7568),
+  roughness: 0.72,
+  metalness: 0.08
 });
+const runeStoneMat = new THREE.MeshStandardMaterial({
+  map: texRockCol,
+  normalMap: texRockNorm,
+  emissive: new THREE.Color(0xff9b32),
+  emissiveMap: runeEmissiveTex,
+  emissiveIntensity: 2.85,
+  color: new THREE.Color(0x525a50),
+  roughness: 0.56,
+  metalness: 0.14
+});
+const brazierFlameMat = new THREE.MeshBasicMaterial({ color: 0xffb347 });
+
 const ruinsGroup = new THREE.Group();
 const isletTopY = terrainHeight(ISLET_X, ISLET_Z);
-ruinsGroup.position.set(ISLET_X, isletTopY - 0.4, ISLET_Z);
+ruinsGroup.position.set(ISLET_X, isletTopY - 3.8, ISLET_Z);
 
-const pillarGeo = new THREE.BoxGeometry(1.15, 7.6, 1.15);
-const pL = new THREE.Mesh(pillarGeo, ruinMat); pL.position.set(-2.9, 3.8, 0); ruinsGroup.add(pL);
-const pR = new THREE.Mesh(pillarGeo, ruinMat); pR.position.set(2.9, 3.8, 0); ruinsGroup.add(pR);
-const lintel = new THREE.Mesh(new THREE.BoxGeometry(7.8, 1.35, 1.65), ruinMat);
-lintel.position.set(0, 7.9, 0); ruinsGroup.add(lintel);
-const obelisk = new THREE.Mesh(new THREE.ConeGeometry(1.05, 8.5, 4), ruinMat);
-obelisk.position.set(5.2, 4.1, -3.5); obelisk.rotation.y = 0.4; ruinsGroup.add(obelisk);
+// Deep solid foundation plinth reaching into the rocky islet so nothing ever floats
+const plinth = new THREE.Mesh(new THREE.BoxGeometry(23.5, 6.2, 21.5), ruinMat);
+plinth.position.y = -2.1;
+ruinsGroup.add(plinth);
+
+// Multi-tier stepped Mayan/Amazon pyramid base with cornices
+for (const [w, h, d, y] of [
+  [21.0, 3.0, 19.0, 1.5],
+  [16.2, 2.8, 14.5, 4.4],
+  [11.4, 2.6, 10.2, 7.1]
+]) {
+  const tier = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), y > 4 ? runeStoneMat : ruinMat);
+  tier.position.y = y;
+  tier.castShadow = true;
+  tier.receiveShadow = true;
+  ruinsGroup.add(tier);
+  // Overhanging stepped cornice ledge
+  const ledge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.9, 0.48, d + 0.9), ruinMat);
+  ledge.position.y = y + h * 0.5 - 0.1;
+  ruinsGroup.add(ledge);
+}
+
+// Grand central mossy staircase descending toward the river
+for (let s = 0; s < 10; s++) {
+  const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(5.0, 1.0, 1.4), ruinMat);
+  stepMesh.position.set(0, -0.4 + s * 0.96, 10.8 - s * 1.0);
+  ruinsGroup.add(stepMesh);
+}
+
+// Top sanctuary arch, glowing doorway portal & spires
+const pillarGeo = new THREE.BoxGeometry(1.45, 7.2, 1.45);
+const pL = new THREE.Mesh(pillarGeo, runeStoneMat); pL.position.set(-3.1, 11.9, 0); ruinsGroup.add(pL);
+const pR = new THREE.Mesh(pillarGeo, runeStoneMat); pR.position.set(3.1, 11.9, 0); ruinsGroup.add(pR);
+const lintel = new THREE.Mesh(new THREE.BoxGeometry(8.8, 1.65, 2.2), runeStoneMat);
+lintel.position.set(0, 15.8, 0); ruinsGroup.add(lintel);
+const roofCrest = new THREE.Mesh(new THREE.ConeGeometry(2.6, 4.8, 4), ruinMat);
+roofCrest.position.set(0, 18.8, 0); roofCrest.rotation.y = Math.PI * 0.25; ruinsGroup.add(roofCrest);
+
+// Glowing golden sanctuary core inside temple arch
+const portalGlow = new THREE.Mesh(
+  new THREE.BoxGeometry(2.2, 4.6, 0.4),
+  new THREE.MeshBasicMaterial({ color: 0xff9f38 })
+);
+portalGlow.position.set(0, 11.4, 0.1);
+ruinsGroup.add(portalGlow);
+
+// Twin stone obelisk spires with burning braziers framing the front staircase
+const brazierFlames = [portalGlow];
+for (const side of [-1, 1]) {
+  const ob = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.15, 8.2, 4), runeStoneMat);
+  ob.position.set(side * 7.5, 3.2, 11.2); ob.rotation.y = Math.PI * 0.25;
+  ruinsGroup.add(ob);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.55, 0.7, 6), ruinMat);
+  bowl.position.set(side * 7.5, 7.6, 11.2);
+  ruinsGroup.add(bowl);
+  const fl = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), brazierFlameMat);
+  fl.position.set(side * 7.5, 8.35, 11.2);
+  ruinsGroup.add(fl);
+  brazierFlames.push(fl);
+}
 scene.add(ruinsGroup);
 
-// Glowing ancient beacon campfire on the islet (visible in sunset/night mist!)
-const isletFireLight = new THREE.PointLight(0xff8e3c, 0.0, 48, 1.5);
-isletFireLight.position.set(ISLET_X, isletTopY + 3.0, ISLET_Z + 4.5);
+// Grounded mossy stone cliff-caves with dark recessed interior & campfire (NO hollow donuts!)
+const darkCaveMat = new THREE.MeshBasicMaterial({ color: 0x050708 });
+const caveFires = [[-44.0, -58.0], [48.0, -74.0]];
+caveFires.forEach(([fx, fz], idx) => {
+  const fy = Math.max(0.6, terrainHeight(fx, fz));
+  const cg = new THREE.Group();
+  cg.position.set(fx, fy - 0.8, fz);
+  cg.rotation.y = fx < 0 ? Math.PI * 0.38 : -Math.PI * 0.38;
+  // Wide sculpted mossy boulder mound enclosing the cave mouth
+  const mound = new THREE.Mesh(boulderGeos[idx % 3], boulderMat);
+  mound.scale.set(7.2, 6.2, 5.8);
+  mound.position.set(0, 2.2, -1.6);
+  cg.add(mound);
+  // Deep dark shadow recess backing inside opening
+  const recess = new THREE.Mesh(new THREE.CircleGeometry(2.65, 14), darkCaveMat);
+  recess.position.set(0, 1.9, 1.95);
+  cg.add(recess);
+  // Warm flickering campfire right in front of the dark cave mouth
+  const fire = new THREE.Mesh(new THREE.SphereGeometry(0.58, 8, 8), brazierFlameMat);
+  fire.position.set(0, 1.25, 2.65);
+  cg.add(fire);
+  brazierFlames.push(fire);
+  scene.add(cg);
+});
+
+// Glowing ancient beacon light on the islet
+const isletFireLight = new THREE.PointLight(0xff8e3c, 0.0, 68, 1.35);
+isletFireLight.position.set(ISLET_X, isletTopY + 11.0, ISLET_Z + 6.5);
 scene.add(isletFireLight);
+
+// Volumetric God Ray Light Shafts (soft additive Fresnel-faded cones slicing through mist!)
+const volMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  uniforms: {
+    uColor: { value: MOODS.storm.volColor.clone() },
+    uIntensity: { value: MOODS.storm.volInt },
+    uTime: { value: 0 }
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    varying vec3 vNormalV;
+    varying vec3 vViewPos;
+    void main() {
+      vUv = uv;
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vViewPos = -mv.xyz;
+      vNormalV = normalize(normalMatrix * normal);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform vec3 uColor;
+    uniform float uIntensity, uTime;
+    varying vec2 vUv;
+    varying vec3 vNormalV, vViewPos;
+    void main() {
+      float edge = pow(abs(dot(normalize(vNormalV), normalize(vViewPos))), 2.2);
+      float vert = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.12, vUv.y);
+      float shimmer = 0.85 + 0.15 * sin(uTime * 0.45 + vUv.x * 12.0);
+      float alpha = edge * vert * shimmer * uIntensity * 0.16;
+      gl_FragColor = vec4(uColor, alpha);
+    }
+  `
+});
+
+const volShafts = new THREE.Group();
+for (const [vx, vy, vz, rTop, rBot, h, rz, rx] of [
+  [ISLET_X + 18, 56, ISLET_Z - 35, 6, 34, 128, -0.44, 0.14],
+  [ISLET_X - 24, 52, ISLET_Z - 18, 5, 28, 120, -0.38, 0.18],
+  [26, 48, -68, 4, 24, 110, -0.42, 0.10]
+]) {
+  const cone = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 24, 1, true), volMat);
+  cone.position.set(vx, vy, vz);
+  cone.rotation.set(rx, 0, rz);
+  volShafts.add(cone);
+}
+scene.add(volShafts);
 
 // === 7. Hero Weathered Expedition Boat + Dark-Hooded Operator + Props ===
 const boat = new THREE.Group();
@@ -1360,20 +1613,51 @@ const torchLight = new THREE.PointLight(0xff8e36, 0.0, 28, 1.55);
 torchLight.position.set(0.28, 1.85, -2.08);
 boat.add(torchLight);
 
-// Dark-hooded hunter seated cleanly at stern bench steering the tiller
+// Articulated Hooded Hunter (glossy wet shoulder armor vs matte flowing rain cloak — 01/03/04!)
 const hunter = new THREE.Group();
 hunter.position.set(-0.34, 0.58, 1.62);
-const clothMat = new THREE.MeshStandardMaterial({ color: 0x1d2122, roughness: 0.92 });
+const clothMat = new THREE.MeshStandardMaterial({ color: 0x1b1f22, roughness: 0.94, metalness: 0.02 });
+const armorMat = new THREE.MeshStandardMaterial({ color: 0x2c3439, roughness: 0.28, metalness: 0.62 });
+const strapMat = new THREE.MeshStandardMaterial({ color: 0x4b3828, roughness: 0.85, metalness: 0.05 });
+
 const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.21, 0.44, 6, 10), clothMat);
 torso.position.set(0, 0.42, 0);
 torso.rotation.x = -0.22;
 torso.castShadow = true;
 hunter.add(torso);
+
+// Wet glossy shoulder pauldron armor catching crisp cool rim highlights
+const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.30), armorMat);
+chestPlate.position.set(0, 0.56, -0.04);
+chestPlate.rotation.x = -0.22;
+hunter.add(chestPlate);
+for (const side of [-1, 1]) {
+  const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.145, 10, 8), armorMat);
+  pauldron.scale.set(1.18, 0.68, 1.08);
+  pauldron.position.set(side * 0.24, 0.63, -0.04);
+  pauldron.rotation.z = side * -0.28;
+  hunter.add(pauldron);
+}
+
+// Sculpted hooded cowl with pointed brim
 const headHood = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), clothMat);
-headHood.position.set(0, 0.84, -0.06);
-headHood.scale.set(0.95, 1.08, 1.12);
+headHood.position.set(0, 0.86, -0.06);
+headHood.scale.set(0.95, 1.08, 1.15);
 headHood.castShadow = true;
 hunter.add(headHood);
+const hoodBack = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.24, 8), clothMat);
+hoodBack.position.set(0, 0.80, 0.11);
+hoodBack.rotation.x = Math.PI * 0.62;
+hunter.add(hoodBack);
+
+// Leather strap & back quiver with feathered arrows
+const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.46, 6), strapMat);
+quiver.position.set(0.14, 0.58, 0.22);
+quiver.rotation.z = -0.45;
+quiver.rotation.x = 0.25;
+hunter.add(quiver);
+
+// Articulated arms gripping the outboard tiller handle
 const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.42, 4, 8), clothMat);
 armR.position.set(0.15, 0.50, -0.18);
 armR.rotation.set(-1.12, 0.15, -0.22);
@@ -1382,11 +1666,27 @@ const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.36, 4, 8), clothM
 armL.position.set(-0.17, 0.45, -0.10);
 armL.rotation.set(-0.65, -0.2, 0.35);
 hunter.add(armL);
+
+// Dynamic multi-segment vertex-simulated flowing rain cloak / cape!
+const capeGeo = new THREE.PlaneGeometry(0.68, 0.96, 8, 10);
+capeGeo.translate(0, -0.48, 0);
+const capeBasePos = Float32Array.from(capeGeo.attributes.position.array);
+const capeMat = new THREE.MeshStandardMaterial({
+  color: 0x161b1e,
+  roughness: 0.92,
+  metalness: 0.04,
+  side: THREE.DoubleSide
+});
+const capeMesh = new THREE.Mesh(capeGeo, capeMat);
+capeMesh.position.set(0, 0.68, 0.18);
+capeMesh.rotation.x = 0.38;
+capeMesh.castShadow = true;
+hunter.add(capeMesh);
 boat.add(hunter);
 
 scene.add(boat);
 
-// === 8. Boat Spray Mist Particles ===
+// === 8. Boat Spray Mist Particles + Close-Pass Diagonal Rain Streaks (07/08!) ===
 const SPRAY_N = 90;
 const sprayPos = new Float32Array(SPRAY_N * 3);
 const sprayVel = new Float32Array(SPRAY_N * 3);
@@ -1407,6 +1707,30 @@ const sprayMat = new THREE.PointsMaterial({
 });
 const sprayPts = new THREE.Points(sprayGeo, sprayMat);
 scene.add(sprayPts);
+
+// Camera-relative diagonal rain streak lines rushing close past lens
+const RAIN_N = 620;
+const rainPos = new Float32Array(RAIN_N * 6);
+const rainDrops = [];
+for (let i = 0; i < RAIN_N; i++) {
+  rainDrops.push({
+    x: (Math.random() - 0.5) * 44,
+    y: Math.random() * 24 - 2,
+    z: (Math.random() - 0.5) * 44,
+    spd: 22 + Math.random() * 14,
+    len: 1.35 + Math.random() * 1.1
+  });
+}
+const rainGeo = new THREE.BufferGeometry();
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+const rainMat = new THREE.LineBasicMaterial({
+  color: 0xc8dff0,
+  transparent: true,
+  opacity: 0.42,
+  depthWrite: false
+});
+const rainLines = new THREE.LineSegments(rainGeo, rainMat);
+scene.add(rainLines);
 
 // === 9. Wildlife: Wading White Herons, Soaring Birds & Misty Distant Sauropods ===
 // White heron standing gracefully in shallow amber left bank (exact reel detail!)
@@ -1558,11 +1882,22 @@ function initAudio() {
 }
 
 // === 11. Interactive Controls & Mood Switching ===
-let currentMood = 'morning';
+let currentMood = 'storm';
+let rainOn = true;
 let mistMult = 1.0;
-let baseExp = MOODS.morning.exposure;
+let baseExp = MOODS.storm.exposure;
 let camMode = 'chase'; // 'chase' | 'orbit'
 let autoCruise = true;
+let lightningFlash = 0.0;
+let lightningTimer = 4.5;
+
+const btnRain = document.getElementById('btnRain');
+
+function syncRainUI() {
+  rainLines.visible = rainOn;
+  waterMat.uniforms.uRain.value = rainOn ? 1.0 : 0.0;
+  if (btnRain) btnRain.classList.toggle('active', rainOn);
+}
 
 function applyMood(name, instant = true) {
   currentMood = name;
@@ -1602,24 +1937,40 @@ function applyMood(name, instant = true) {
   waterMat.uniforms.uDeep.value.copy(m.waterDeep);
   waterMat.uniforms.uSpecBoost.value = m.specBoost;
   waterMat.uniforms.uTorchInt.value = m.torchInt;
+  waterMat.uniforms.uEmissiveInt.value = m.emissiveInt;
+
+  // Volumetric shafts & selective emissive runes/braziers
+  volMat.uniforms.uColor.value.copy(m.volColor);
+  volMat.uniforms.uIntensity.value = m.volInt;
+  runeStoneMat.emissiveIntensity = m.emissiveInt;
+  brazierFlames.forEach(f => { f.visible = m.emissiveInt > 0.4; });
 
   torchLight.intensity = m.torchInt;
-  isletFireLight.intensity = m.torchInt * 1.4;
+  isletFireLight.intensity = m.torchInt * 1.45;
   torchFlame.visible = m.torchInt > 0.1;
   ffMat.opacity = m.fireflyOp;
   baseExp = m.exposure;
   renderer.toneMappingExposure = baseExp;
 
+  if (instant && typeof m.rainDefault === 'boolean') rainOn = m.rainDefault;
+  syncRainUI();
+
   document.querySelectorAll('[data-mood]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.mood === name);
   });
 }
-applyMood('morning', true);
+applyMood('storm', true);
 
 // UI bindings
 document.querySelectorAll('[data-mood]').forEach(btn => {
-  btn.addEventListener('click', () => applyMood(btn.dataset.mood));
+  btn.addEventListener('click', () => applyMood(btn.dataset.mood, true));
 });
+if (btnRain) {
+  btnRain.addEventListener('click', () => {
+    rainOn = !rainOn;
+    syncRainUI();
+  });
+}
 const btnCam = document.getElementById('btnCam');
 btnCam.addEventListener('click', () => {
   camMode = camMode === 'chase' ? 'orbit' : 'chase';
@@ -1841,6 +2192,75 @@ function step(dt) {
   }
   sprayGeo.attributes.position.needsUpdate = true;
 
+  // === 01/08 Dynamic Flowing Hunter Rain Cloak / Cape Physics ===
+  const cpArr = capeGeo.attributes.position.array;
+  const spdFactor = clamp(Math.abs(boatState.speed) / 8.0, 0.25, 1.35);
+  for (let i = 0; i < cpArr.length; i += 3) {
+    const bx = capeBasePos[i];
+    const by = capeBasePos[i + 1];
+    const bz = capeBasePos[i + 2];
+    const t = clamp(-by / 0.96, 0.0, 1.0); // 0 = pinned at shoulders, 1 = billowing hem
+    const wave =
+      Math.sin(simTime * (8.5 + spdFactor * 2.5) - t * 4.8 + bx * 4.0) * 0.095 +
+      Math.cos(simTime * 5.2 - t * 3.1) * 0.045;
+    cpArr[i] = bx * (1.0 + t * 0.26) - boatState.turnVel * t * t * 0.22;
+    cpArr[i + 1] = by;
+    cpArr[i + 2] = bz + t * (0.28 * spdFactor) + wave * t;
+  }
+  capeGeo.attributes.position.needsUpdate = true;
+  capeGeo.computeVertexNormals();
+
+  // === 06/08 Volumetric Shafts Shimmer & Subtle Brazier Flicker ===
+  volMat.uniforms.uTime.value = simTime;
+  const bFlk = 0.88 + Math.sin(simTime * 11.2) * 0.08 + Math.cos(simTime * 19.3) * 0.05;
+  brazierFlames.forEach((f, idx) => {
+    const sc = 0.9 + Math.sin(simTime * 14.0 + idx * 1.7) * 0.14;
+    f.scale.set(sc, sc * 1.08, sc);
+  });
+  runeStoneMat.emissiveIntensity = MOODS[currentMood].emissiveInt * (0.94 + Math.sin(simTime * 2.2) * 0.06);
+
+  // === 07/08 Distant Storm Sheet Lightning Flash ===
+  if (currentMood === 'storm') {
+    lightningTimer -= dt;
+    if (lightningTimer <= 0) {
+      lightningFlash = 1.0;
+      lightningTimer = 6.0 + Math.random() * 6.0;
+    }
+    lightningFlash = Math.max(0.0, lightningFlash - dt * 2.8);
+  } else {
+    lightningFlash = Math.max(0.0, lightningFlash - dt * 4.0);
+  }
+  waterMat.uniforms.uLightning.value = lightningFlash;
+  sunLight.intensity = MOODS[currentMood].dirInt * bFlk + lightningFlash * 4.2;
+  renderer.toneMappingExposure = baseExp + lightningFlash * 0.24;
+
+  // === 07/08 Close-Pass Camera-Relative Diagonal Rain Streaks ===
+  if (rainOn) {
+    const rp = rainGeo.attributes.position.array;
+    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    const windX = -3.8, windZ = 1.6;
+    for (let i = 0; i < RAIN_N; i++) {
+      const d = rainDrops[i];
+      d.x += windX * dt;
+      d.y -= d.spd * dt;
+      d.z += windZ * dt;
+      if (d.y < -3.0) {
+        d.x = (Math.random() - 0.5) * 44;
+        d.y = 18 + Math.random() * 10;
+        d.z = (Math.random() - 0.5) * 44;
+      }
+      const wx = cx + d.x, wy = cy + d.y, wz = cz + d.z;
+      const idx = i * 6;
+      rp[idx] = wx;
+      rp[idx + 1] = wy;
+      rp[idx + 2] = wz;
+      rp[idx + 3] = wx - windX * (d.len / d.spd);
+      rp[idx + 4] = wy + d.len;
+      rp[idx + 5] = wz - windZ * (d.len / d.spd);
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+  }
+
   // Animate herons, birds & distant sauropods
   herons.forEach((h, i) => {
     h.userData.neck.rotation.x = 0.25 + Math.sin(simTime * 0.9 + i * 2.1) * 0.08;
@@ -1900,6 +2320,8 @@ window.__primalSetState = (opts = {}) => {
     if (wasPaused && !loopPaused) animate();
   }
   if (opts.mood) applyMood(opts.mood, true);
+  if (typeof opts.rain === 'boolean') { rainOn = opts.rain; syncRainUI(); }
+  if (typeof opts.lightning === 'number') lightningFlash = opts.lightning;
   if (opts.camMode) { camMode = opts.camMode; btnCam.textContent = camMode === 'chase' ? 'Chase' : 'Orbit'; }
   if (typeof opts.orbitYaw === 'number') orbitYaw = opts.orbitYaw;
   if (typeof opts.orbitPitch === 'number') orbitPitch = opts.orbitPitch;
@@ -1917,6 +2339,7 @@ window.__primalSetState = (opts = {}) => {
     x: boatState.x,
     z: boatState.z,
     mood: currentMood,
+    rain: rainOn,
     camMode,
     dataUrl: opts.capture ? canvas.toDataURL('image/png') : null
   };
